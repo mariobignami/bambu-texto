@@ -40,7 +40,7 @@ header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 8
 .chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:8px 16px;min-height:38px;font-weight:600;font-size:.9rem;color:var(--muted)}
 .chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr));gap:14px;padding-bottom:48px}
-.card{text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:18px;display:flex;flex-direction:column;gap:8px;box-shadow:var(--shadow);width:100%}
+.card{color:inherit;text-decoration:none;cursor:pointer;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:18px;display:flex;flex-direction:column;gap:8px;box-shadow:var(--shadow);width:100%}
 .card:hover{border-color:var(--accent)}
 .card .tile{width:44px;height:44px;border-radius:11px;background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:1.05rem;font-family:Georgia,serif}
 .card h3{margin:0;font-size:1.02rem}.card p{margin:0;color:var(--muted);font-size:.9rem}
@@ -196,6 +196,7 @@ footer nav a.current{color:var(--accent);font-weight:700}
 </main>
 <div class="ad-slot"><ins class="adsbygoogle" style="display:block" data-ad-client="ca-pub-5726177251340565" data-ad-format="auto" data-full-width-responsive="true"></ins>
 <script>(adsbygoogle=window.adsbygoogle||[]).push({});</script></div>
+<!-- bambu:seo-tool -->
 <footer><div class="fam-title">🎋 <span id="footerFam"></span></div><nav id="familyNav"></nav><div id="footerText"></div></footer>
 <div class="toast" id="toast" role="status"></div>
 <script>
@@ -562,9 +563,10 @@ function renderHome(){
     if(q&&(t(tool.name)+" "+t(tool.desc)).toLowerCase().indexOf(q)<0)return false;return true;});
   if(!list.length)grid.appendChild(el("p",null,t(UI.noResults)));
   list.forEach(function(tool){
-    var card=el("button","card");card.appendChild(el("div","tile",tool.tile));
+    var card=el("a","card");card.href="/texto/"+BAMBU_TOOL_SLUGS[tool.id]+"/";
+    card.appendChild(el("div","tile",tool.tile));
     card.appendChild(el("h3",null,t(tool.name)));card.appendChild(el("p",null,t(tool.desc)));
-    card.onclick=function(){openToolById(tool.id);};grid.appendChild(card);});
+    card.onclick=function(ev){ev.preventDefault();openToolById(tool.id);bambuPushTool(tool.id);};grid.appendChild(card);});
   var nav=$("#familyNav");nav.innerHTML="";
   FAMILY.forEach(function(f){var a=el("a",f[0]==="BambuTexto"?"current":null,f[0]);a.href=f[1];a.target="_blank";a.rel="noopener";nav.appendChild(a);});
 }
@@ -572,20 +574,50 @@ function openToolById(id){
   var tool=TOOLS.filter(function(x){return x.id===id;})[0];if(!tool)return;
   openTool=id;$("#homeView").hidden=true;
   var v=$("#toolView");v.hidden=false;v.innerHTML="";
-  var back=el("button","back-btn",t(UI.back));back.onclick=goHome;v.appendChild(back);
+  var back=el("button","back-btn",t(UI.back));back.onclick=function(){goHome();bambuPushHome();};v.appendChild(back);
   v.appendChild(el("h2",null,t(tool.name)));v.appendChild(el("p","sub",t(tool.desc)));
   tool.render(v);window.scrollTo(0,0);
-  try{history.replaceState(null,"","#"+id);}catch(e){}
+  if(!/^\/texto\//.test(location.pathname))try{history.replaceState(null,"","#"+id);}catch(e){}
 }
 function goHome(){openTool=null;$("#toolView").hidden=true;$("#homeView").hidden=false;renderHome();window.scrollTo(0,0);
   try{history.replaceState(null,"",location.pathname+location.search);}catch(e){}}
-$("#brandBtn").onclick=goHome;
+$("#brandBtn").onclick=function(){goHome();bambuPushHome();};
 $("#searchInput").addEventListener("input",renderHome);
 Array.prototype.forEach.call(document.querySelectorAll(".lang-switch button"),function(b){
   b.onclick=function(){LANG=b.dataset.lang;try{localStorage.setItem("bambutexto-lang",LANG);}catch(e){}
     if(openTool)openToolById(openTool);else renderHome();};});
+/* ---------- páginas por ferramenta (Portal Bambu) ---------- */
+var BAMBU_TOOL_SLUGS={"counter":"contador-de-palavras","social":"limites-de-redes-sociais","case":"converter-caixa-de-texto","clean":"limpar-texto","lines":"organizar-linhas-de-texto","compare":"comparar-textos","replace":"substituir-texto","generators":"geradores-de-texto"};
+var BAMBU_SLUG_TOOLS={}; Object.keys(BAMBU_TOOL_SLUGS).forEach(function(k){BAMBU_SLUG_TOOLS[BAMBU_TOOL_SLUGS[k]]=k;});
+var BAMBU_DEFAULT_TITLE=document.title;
+function bambuToolFromUrl(){
+  if(window.__BAMBU_INITIAL_TOOL__&&BAMBU_TOOL_SLUGS[window.__BAMBU_INITIAL_TOOL__])return window.__BAMBU_INITIAL_TOOL__;
+  var m=location.pathname.match(/\/texto\/([^\/]+)\/?$/);
+  return m&&BAMBU_SLUG_TOOLS[m[1]]?BAMBU_SLUG_TOOLS[m[1]]:null;
+}
+function bambuToolTitle(id){
+  var tool=TOOLS.filter(function(x){return x.id===id;})[0];
+  if(tool)document.title=t(tool.name)+" online grátis | BambuTexto";
+}
+function bambuPushTool(id){
+  var slug=BAMBU_TOOL_SLUGS[id]; if(!slug)return;
+  if(location.pathname!==("/texto/"+slug+"/"))history.pushState({bambuTool:id},"","/texto/"+slug+"/"+location.search);
+  bambuToolTitle(id);
+}
+function bambuPushHome(){
+  if(/^\/texto\/[^\/]+\/?$/.test(location.pathname))history.pushState({bambuTool:null},"","/texto/"+location.search);
+  document.title=BAMBU_DEFAULT_TITLE;
+}
+window.addEventListener("popstate",function(e){
+  var id=(e.state&&e.state.bambuTool)||bambuToolFromUrl();
+  if(id){ openToolById(id); bambuToolTitle(id); } else { goHome(); document.title=BAMBU_DEFAULT_TITLE; }
+});
 renderHome();
-if(location.hash){var hid=location.hash.slice(1);if(TOOLS.some(function(x){return x.id===hid;}))openToolById(hid);}
+(function(){
+  var hid=location.hash?location.hash.slice(1):null;
+  var initial=bambuToolFromUrl()||(hid&&TOOLS.some(function(x){return x.id===hid;})?hid:null);
+  if(initial){openToolById(initial);bambuToolTitle(initial);}
+})();
 </script>
 </body>
 </html>
